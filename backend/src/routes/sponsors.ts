@@ -1,3 +1,4 @@
+import { requireConferenceAuth } from '../services/conference-auth.js';
 import type { App } from '../index.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import {
@@ -18,7 +19,7 @@ const TIER_ORDER = {
 };
 
 export function registerSponsorsRoutes(app: App) {
-  const requireAuth = app.requireAuth();
+  const requireAuth = requireConferenceAuth(app);
 
   /**
    * GET /api/sponsors - Get all sponsors grouped by tier

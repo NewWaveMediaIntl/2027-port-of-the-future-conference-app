@@ -1,9 +1,10 @@
+import { requireConferenceAuth } from '../services/conference-auth.js';
 import type { App } from '../index.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import * as authSchema from '../db/auth-schema.js';
 
 export function registerAdminRoutes(app: App) {
-  const requireAuth = app.requireAuth();
+  const requireAuth = requireConferenceAuth(app);
 
   /**
    * GET /api/admin/users - Get all registered users (admin only)

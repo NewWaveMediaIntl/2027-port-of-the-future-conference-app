@@ -1,3 +1,4 @@
+import { requireConferenceAuth } from '../services/conference-auth.js';
 import type { App } from '../index.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import {
@@ -22,7 +23,7 @@ interface FullAnnouncementFields {
 }
 
 export function registerAnnouncementsRoutes(app: App) {
-  const requireAuth = app.requireAuth();
+  const requireAuth = requireConferenceAuth(app);
 
   /**
    * GET /api/announcements - Get all announcements

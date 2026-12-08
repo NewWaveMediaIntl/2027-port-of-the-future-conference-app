@@ -21,22 +21,11 @@ import { apiGet } from '@/utils/api';
 
 interface Attendee {
   id: string;
-  firstName: string;
-  lastName: string;
   name: string;
-  email: string;
   company: string | null;
-  title: string | null;
-  phone: string | null;
-  registrationLevel: string | null;
-  optInNetworking: 'YES' | 'NO' | null;
-  image: string | null;
 }
 
-function resolveImageSource(source: string | null | undefined) {
-  if (!source) return require('@/assets/images/POF-ICON.png');
-  return { uri: source };
-}
+const attendeeImage = require('@/assets/images/POF-ICON.png');
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
@@ -180,7 +169,7 @@ export default function NetworkingScreen() {
 
   const sendMessage = (attendee: Attendee) => {
     setSelectedAttendee(null);
-    router.push(`/messages?recipientId=${attendee.id}&recipientName=${encodeURIComponent(attendee.name || `${attendee.firstName} ${attendee.lastName}`.trim())}`);
+    router.push(`/messages?recipientId=${attendee.id}&recipientName=${encodeURIComponent(attendee.name)}`);
   };
 
   const filteredAttendees = useMemo(() => {
@@ -188,11 +177,7 @@ export default function NetworkingScreen() {
     const query = searchQuery.toLowerCase();
     return attendees.filter(attendee =>
       attendee.name.toLowerCase().includes(query) ||
-      attendee.firstName.toLowerCase().includes(query) ||
-      attendee.lastName.toLowerCase().includes(query) ||
-      attendee.company?.toLowerCase().includes(query) ||
-      attendee.title?.toLowerCase().includes(query) ||
-      attendee.email.toLowerCase().includes(query)
+      attendee.company?.toLowerCase().includes(query)
     );
   }, [attendees, searchQuery]);
 
@@ -227,7 +212,7 @@ export default function NetworkingScreen() {
             />
             <TextInput
               style={[styles.searchInput, { color: appColors.text }]}
-              placeholder="Search attendees, companies..."
+              placeholder="Search by name or company"
               placeholderTextColor={appColors.textSecondary}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -279,26 +264,11 @@ export default function NetworkingScreen() {
                 onPress={() => setSelectedAttendee(attendee)}
                 activeOpacity={0.7}
               >
-                <Image source={resolveImageSource(attendee.image)} style={styles.attendeeImage} />
+                <Image source={attendeeImage} style={styles.attendeeImage} />
                 <View style={styles.attendeeInfo}>
                   <Text style={[styles.attendeeName, { color: appColors.text }]}>{attendee.name}</Text>
-                  {attendee.title && attendee.company && (
-                    <Text style={[styles.attendeeTitle, { color: appColors.textSecondary }]}>
-                      {attendee.title} at {attendee.company}
-                    </Text>
-                  )}
-                  {attendee.optInNetworking === 'YES' && (
-                    <View style={styles.optInBadge}>
-                      <IconSymbol
-                        ios_icon_name="checkmark.circle.fill"
-                        android_material_icon_name="check-circle"
-                        size={14}
-                        color="#4CAF50"
-                      />
-                      <Text style={[styles.optInBadgeText, { color: '#4CAF50' }]}>
-                        Open to networking
-                      </Text>
-                    </View>
+                  {attendee.company && (
+                    <Text style={[styles.attendeeTitle, { color: appColors.textSecondary }]}>{attendee.company}</Text>
                   )}
                 </View>
               </TouchableOpacity>
@@ -330,47 +300,14 @@ export default function NetworkingScreen() {
               <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={styles.modalHeader}>
                   <Image
-                    source={resolveImageSource(selectedAttendee?.image)}
+                    source={attendeeImage}
                     style={styles.modalImage}
                   />
                   <Text style={[styles.modalName, { color: appColors.text }]}>
                     {selectedAttendee?.name}
                   </Text>
-                  {selectedAttendee?.title && selectedAttendee?.company && (
-                    <Text style={[styles.modalTitle, { color: appColors.textSecondary }]}>
-                      {selectedAttendee.title} at {selectedAttendee.company}
-                    </Text>
-                  )}
-                </View>
-
-                <View style={styles.modalSection}>
-                  <Text style={[styles.modalLabel, { color: appColors.textSecondary }]}>
-                    Contact Information
-                  </Text>
-
-                  {selectedAttendee?.email && (
-                    <View style={styles.modalInfoRow}>
-                      <IconSymbol ios_icon_name="envelope" android_material_icon_name="email" size={20} color={appColors.textSecondary} style={styles.modalInfoIcon} />
-                      <Text style={[styles.modalInfoText, { color: appColors.text }]}>{selectedAttendee.email}</Text>
-                    </View>
-                  )}
-                  {selectedAttendee?.phone && (
-                    <View style={styles.modalInfoRow}>
-                      <IconSymbol ios_icon_name="phone" android_material_icon_name="phone" size={20} color={appColors.textSecondary} style={styles.modalInfoIcon} />
-                      <Text style={[styles.modalInfoText, { color: appColors.text }]}>{selectedAttendee.phone}</Text>
-                    </View>
-                  )}
                   {selectedAttendee?.company && (
-                    <View style={styles.modalInfoRow}>
-                      <IconSymbol ios_icon_name="building" android_material_icon_name="business" size={20} color={appColors.textSecondary} style={styles.modalInfoIcon} />
-                      <Text style={[styles.modalInfoText, { color: appColors.text }]}>{selectedAttendee.company}</Text>
-                    </View>
-                  )}
-                  {selectedAttendee?.registrationLevel && (
-                    <View style={styles.modalInfoRow}>
-                      <IconSymbol ios_icon_name="ticket" android_material_icon_name="confirmation-number" size={20} color={appColors.textSecondary} style={styles.modalInfoIcon} />
-                      <Text style={[styles.modalInfoText, { color: appColors.text }]}>{selectedAttendee.registrationLevel}</Text>
-                    </View>
+                    <Text style={[styles.modalTitle, { color: appColors.textSecondary }]}>{selectedAttendee.company}</Text>
                   )}
                 </View>
 

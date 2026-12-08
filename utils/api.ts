@@ -14,7 +14,7 @@ export const AIRTABLE_CACHE_BASE_URL = "https://airtablecache.portofthefuturecon
 
 // Correct table IDs provided by user
 export const AIRTABLE_TABLES: Record<string, string> = {
-  attendees:     "tblqe1kPM95Cp4Srn", // FIX: Updated to match auth.tsx
+
   sponsors:      "tblgWrwRvpdcVG8sB",
   activities:    "tblLpuL7Xff2rpdbB",
   announcements: "tbl1eqc3UiYaO1pSq",
@@ -27,7 +27,7 @@ const ENDPOINT_TO_TABLE: Record<string, string> = {
   "/api/exhibitors":     "exhibitors",
   "/api/sessions":       "sessions",
   "/api/agenda":         "agenda",
-  "/api/attendees":      "attendees",
+
   "/api/sponsors":       "sponsors",
   "/api/activities":     "activities",
   "/api/announcements":  "announcements",

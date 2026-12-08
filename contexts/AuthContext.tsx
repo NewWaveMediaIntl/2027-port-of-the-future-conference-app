@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import { authenticatedGet, authenticatedPost } from "@/utils/api";
 
 const BEARER_TOKEN_KEY = "portofthefuture_bearer_token";
-const USER_DATA_KEY = "portofthefuture_user_data";
 
 interface User {
   id: string;
@@ -53,39 +53,6 @@ async function clearToken() {
   }
 }
 
-// Platform-specific user data storage
-async function saveUserData(userData: User) {
-  const json = JSON.stringify(userData);
-  if (Platform.OS === "web") {
-    localStorage.setItem(USER_DATA_KEY, json);
-  } else {
-    await SecureStore.setItemAsync(USER_DATA_KEY, json);
-  }
-}
-
-async function getUserData(): Promise<User | null> {
-  try {
-    let json: string | null = null;
-    if (Platform.OS === "web") {
-      json = localStorage.getItem(USER_DATA_KEY);
-    } else {
-      json = await SecureStore.getItemAsync(USER_DATA_KEY);
-    }
-    if (!json) return null;
-    return JSON.parse(json) as User;
-  } catch {
-    return null;
-  }
-}
-
-async function clearUserData() {
-  if (Platform.OS === "web") {
-    localStorage.removeItem(USER_DATA_KEY);
-  } else {
-    await SecureStore.deleteItemAsync(USER_DATA_KEY);
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -94,26 +61,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     fetchUser();
   }, []);
 
-  // FIX: restore session from local storage only — no backend call needed
   const fetchUser = async () => {
     try {
       setLoading(true);
       const token = await getToken();
-      if (!token) {
+      if (!token?.startsWith('pof27_')) {
+        if (token) await clearToken();
         setUser(null);
         return;
       }
-      // Restore user data from local storage
-      const savedUser = await getUserData();
-      if (savedUser) {
-        setUser(savedUser);
-      } else {
-        // Token exists but no user data — clear and force re-login
-        await clearToken();
-        setUser(null);
-      }
+      const result = await authenticatedGet<{ user: User }>('/api/conference/session');
+      setUser(result.user);
     } catch (error) {
-      console.error("AuthContext - Failed to restore session:", error);
+      if (error instanceof Error && error.message.includes('401')) await clearToken();
       setUser(null);
     } finally {
       setLoading(false);
@@ -122,24 +82,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     try {
+      if (await getToken()) await authenticatedPost('/api/conference/sign-out', {});
+    } catch {
+      // Local sign-out remains available if the server is unreachable.
+    } finally {
       setUser(null);
       await clearToken();
-      await clearUserData();
-    } catch (error) {
-      console.error("Sign out failed:", error);
     }
   };
 
-  // Store both the token and user data locally for session persistence
   const setUserFromToken = async (userData: User, token: string) => {
-    try {
-      await saveToken(token);
-      await saveUserData(userData);
-      setUser(userData);
-    } catch (error) {
-      console.error("AuthContext - Failed to set user from token:", error);
-      throw error;
-    }
+    if (!token.startsWith('pof27_')) throw new Error('Invalid conference session');
+    await saveToken(token);
+    setUser(userData);
   };
 
   return (

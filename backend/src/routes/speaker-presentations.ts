@@ -1,10 +1,14 @@
+import { randomUUID } from 'node:crypto';
+import { requireConferenceAuth } from '../services/conference-auth.js';
 import type { App } from '../index.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as schema from '../db/schema.js';
 
 export function registerSpeakerPresentationsRoutes(app: App) {
-  const requireAuth = app.requireAuth();
+  const requireAuth = requireConferenceAuth(app);
+  const publicFileUrl = async (value: string) =>
+    value.startsWith('presentations/') ? (await app.storage.getSignedUrl(value)).url : value;
 
   /**
    * GET /api/speaker-presentations - Get all presentations
@@ -47,17 +51,17 @@ export function registerSpeakerPresentationsRoutes(app: App) {
           .from(schema.speakerPresentations)
           .orderBy(schema.speakerPresentations.uploadedAt);
 
-        const result = presentations.map((p) => ({
+        const result = await Promise.all(presentations.map(async (p) => ({
           id: p.id,
           speakerId: p.speakerId,
           speakerName: p.speakerName,
           title: p.title,
           description: p.description || '',
-          fileUrl: p.fileUrl,
+          fileUrl: await publicFileUrl(p.fileUrl),
           fileName: p.fileName,
           fileSize: p.fileSize || 0,
           uploadedAt: p.uploadedAt.toISOString(),
-        }));
+        })));
 
         app.logger.info({ count: result.length }, 'Presentations fetched successfully');
         return result;
@@ -127,7 +131,7 @@ export function registerSpeakerPresentationsRoutes(app: App) {
           speakerName: p.speakerName,
           title: p.title,
           description: p.description || '',
-          fileUrl: p.fileUrl,
+          fileUrl: await publicFileUrl(p.fileUrl),
           fileName: p.fileName,
           fileSize: p.fileSize || 0,
           uploadedAt: p.uploadedAt.toISOString(),
@@ -176,41 +180,35 @@ export function registerSpeakerPresentationsRoutes(app: App) {
 
       app.logger.info('Uploading speaker presentation');
       try {
-        const data = await request.file();
+        const data = await request.file({ limits: { fileSize: 25 * 1024 * 1024, fields: 3, files: 1 } });
 
         if (!data) {
           app.logger.warn('No file provided in upload request');
           return reply.status(400).send({ error: 'No file provided' });
         }
 
-        const { speakerId, speakerName, title, description } = data.fields as any;
-
-        if (!speakerId || !speakerName || !title || !data.filename) {
-          app.logger.warn({ speakerId, speakerName, title }, 'Missing required fields');
-          return reply.status(400).send({ error: 'Missing required fields' });
+        const field = (name: string) => {
+          const item = data.fields[name];
+          return item && !Array.isArray(item) && 'value' in item && typeof item.value === 'string'
+            ? item.value.trim() : '';
+        };
+        const title = field('title');
+        const speakerName = field('speakerName');
+        const description = field('description');
+        if (!speakerName || !title || title.length > 250 || speakerName.length > 250
+          || description.length > 4000 || !/\.(pdf|ppt|pptx)$/i.test(data.filename)) {
+          return reply.code(400).send({ error: 'Enter a title and speaker name and choose a PDF or PowerPoint file.' });
         }
-
-        // Convert file stream to buffer
         const buffer = await data.toBuffer();
-
-        // Upload to storage and get URL
-        // TODO: Integrate with storage provider (S3, etc.)
-        const fileName = `${Date.now()}-${data.filename}`;
-        const fileUrl = `https://storage.example.com/presentations/${fileName}`;
-
-        // Save to database
-        const [created] = await app.db
-          .insert(schema.speakerPresentations)
-          .values({
-            speakerId: String(speakerId),
-            speakerName: String(speakerName),
-            title: String(title),
-            description: description ? String(description) : null,
-            fileUrl,
-            fileName: data.filename,
-            fileSize: buffer.length,
-          })
-          .returning();
+        if (!buffer.length || buffer.length > 25 * 1024 * 1024) {
+          return reply.code(400).send({ error: 'Choose a file under 25 MB.' });
+        }
+        const ext = data.filename.split('.').pop()!.toLowerCase();
+        const key = await app.storage.upload(`presentations/${session.user.id}/${randomUUID()}.${ext}`, buffer);
+        const [created] = await app.db.insert(schema.speakerPresentations).values({
+          speakerId: session.user.id, speakerName, title, description: description || null,
+          fileUrl: key, fileName: data.filename, fileSize: buffer.length,
+        }).returning();
 
         app.logger.info(
           { presentationId: created.id, speakerId, fileName: data.filename },
@@ -223,7 +221,7 @@ export function registerSpeakerPresentationsRoutes(app: App) {
           speakerName: created.speakerName,
           title: created.title,
           description: created.description || '',
-          fileUrl: created.fileUrl,
+          fileUrl: await publicFileUrl(created.fileUrl),
           fileName: created.fileName,
           fileSize: created.fileSize || 0,
           uploadedAt: created.uploadedAt.toISOString(),
@@ -271,7 +269,9 @@ export function registerSpeakerPresentationsRoutes(app: App) {
       try {
         const deleted = await app.db
           .delete(schema.speakerPresentations)
-          .where(eq(schema.speakerPresentations.id, id))
+          .where(session.user.role === 'admin' ? eq(schema.speakerPresentations.id, id) : and(
+            eq(schema.speakerPresentations.id, id), eq(schema.speakerPresentations.speakerId, session.user.id),
+          ))
           .returning();
 
         if (deleted.length === 0) {

@@ -1,3 +1,4 @@
+import { requireConferenceAuth } from '../services/conference-auth.js';
 import type { App } from '../index.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { eq, and } from 'drizzle-orm';
@@ -5,7 +6,7 @@ import * as schema from '../db/schema.js';
 import { getConferenceSessions } from '../services/conference-2027.js';
 
 export function registerScheduleRoutes(app: App) {
-  const requireAuth = app.requireAuth();
+  const requireAuth = requireConferenceAuth(app);
 
   /**
    * GET /api/schedule - Get user's bookmarked sessions

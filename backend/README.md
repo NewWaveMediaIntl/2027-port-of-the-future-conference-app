@@ -1,40 +1,21 @@
-## Getting Started
+undefined
 
-**1. Create a GitHub Personal Access Token:**
-- Go to [GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)](https://github.com/settings/tokens)
-- Generate a token with `read:packages` scope
+## Port of the Future 2027 sign-in
 
-**2. Set the token and install:**
-```bash
-export NPM_TOKEN=<your-token>
-npm install
-npm run dev
-```
+Configure the variables in `.env.example` in the backend deployment. Use a
+private Airtable view containing only confirmed 2027 attendees. The Airtable
+token should have read access only to the roster base. The backend requests only
+the matching registration email and the optional name and company fields.
+Use a verified Resend sender for `POF_SIGN_IN_FROM` and a randomly generated
+secret of at least 32 characters for `POF_SIGN_IN_SECRET`.
 
-**Important:** Never commit your token. Use environment variables locally or secure secrets in CI/CD.
+Run existing database migrations before deploying. Sign-in uses the existing
+verification, user, and session tables. Deploy the API and app together and
+have attendees sign in again. Legacy passwords and session tokens cannot sign
+in to the new API. Disable the superseded backend and protect any legacy
+attendee feeds when the migration is complete. Revoke exposed Airtable tokens
+and provision replacements through the server's secret settings.
 
-## Database
-
-This template uses Neon (Postgres) for the database.
-
-**After editing `src/db/schema.ts`, push your changes:**
-```bash
-npm run db:push
-```
-
-This command generates migration files and applies them to the database.
-
-**Or run steps separately:**
-```bash
-# Generate migration files
-npm run db:generate
-
-# Apply migrations
-npm run db:migrate
-```
-
-## Customization
-
-- Add your API endpoints in `src/index.ts`
-- Define your database schema in `src/db/schema.ts`
-- Generate and apply migrations as needed
+In staging, verify code delivery to an approved registration address, rejection
+of expired and reused codes, profile editing and opt-in directory visibility
+using two test attendees, unread counts, sign-out, and presentation uploads.

@@ -1,10 +1,11 @@
+import { requireConferenceAuth } from '../services/conference-auth.js';
 import type { App } from '../index.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { desc, eq } from 'drizzle-orm';
 import { floorPlans } from '../db/schema.js';
 
 export function registerFloorPlanRoutes(app: App) {
-  const requireAuth = app.requireAuth();
+  const requireAuth = requireConferenceAuth(app);
 
   /**
    * GET /api/floor-plan - Get the most recent floor plan
