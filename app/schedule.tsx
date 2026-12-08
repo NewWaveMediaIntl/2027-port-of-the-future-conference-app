@@ -1,3 +1,4 @@
+import { conferenceDays, conferenceDayLabel } from '@/utils/conference';
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { 
@@ -26,11 +27,7 @@ interface ScheduleSession {
   createdAt: string;
 }
 
-interface SessionsByDay {
-  '23': ScheduleSession[];
-  '24': ScheduleSession[];
-  '25': ScheduleSession[];
-}
+type ConferenceDay = (typeof conferenceDays)[number];
 
 const styles = StyleSheet.create({
   container: {
@@ -130,7 +127,7 @@ export default function ScheduleScreen() {
     try {
       setLoading(true);
       const data = await apiGet<ScheduleSession[]>('/api/schedule');
-      setSessions(data);
+      setSessions(data.filter((session) => conferenceDays.some((day) => day === session.date)));
       console.log('ScheduleScreen - Loaded schedule:', data.length);
     } catch (error) {
       console.error('ScheduleScreen - Error loading schedule:', error);
@@ -153,32 +150,9 @@ export default function ScheduleScreen() {
     }
   };
 
-  // Group sessions by day
-  const sessionsByDay = useMemo(() => {
-    const grouped: SessionsByDay = {
-      '23': [],
-      '24': [],
-      '25': [],
-    };
-
-    sessions.forEach(session => {
-      if (session.date.includes('23')) {
-        grouped['23'].push(session);
-      } else if (session.date.includes('24')) {
-        grouped['24'].push(session);
-      } else if (session.date.includes('25')) {
-        grouped['25'].push(session);
-      }
-    });
-
-    console.log('ScheduleScreen - Sessions by day:', {
-      march23: grouped['23'].length,
-      march24: grouped['24'].length,
-      march25: grouped['25'].length,
-    });
-
-    return grouped;
-  }, [sessions]);
+  const sessionsByDay = useMemo(() => new Map(
+    conferenceDays.map((day) => [day, sessions.filter((session) => session.date === day)]),
+  ), [sessions]);
 
   const getTypeColor = (type: string) => {
     switch (type.toLowerCase()) {
@@ -193,8 +167,8 @@ export default function ScheduleScreen() {
     }
   };
 
-  const renderDaySection = (day: '23' | '24' | '25', title: string) => {
-    const daySessions = sessionsByDay[day];
+  const renderDaySection = (day: ConferenceDay, title: string) => {
+    const daySessions = sessionsByDay.get(day) ?? [];
     
     if (daySessions.length === 0) {
       return null; // Don't render empty day sections
@@ -315,9 +289,9 @@ export default function ScheduleScreen() {
           </View>
         ) : (
           <>
-            {renderDaySection('23', 'March 23 - Pre-Conference Day')}
-            {renderDaySection('24', 'March 24 - Day 1')}
-            {renderDaySection('25', 'March 25 - Day 2')}
+            {conferenceDays.map((day, index) =>
+              renderDaySection(day, `${conferenceDayLabel(day)} - ${index === 0 ? 'Pre-Conference' : `Day ${index}`}`),
+            )}
           </>
         )}
       </ScrollView>

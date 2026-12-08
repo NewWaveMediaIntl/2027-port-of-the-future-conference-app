@@ -121,7 +121,7 @@ export function registerPasswordResetRoutes(app: App) {
 
         // Send email with reset code
         const { error: emailError } = await resend.emails.send({
-          from: 'Port of the Future 2026 <noreply@portofthefutureconference.com>',
+          from: 'Port of the Future Conference <noreply@portofthefutureconference.com>',
           to: normalizedEmail,
           subject: 'Port of the Future 2026 - Password Reset Code',
           html: `

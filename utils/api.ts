@@ -1,3 +1,6 @@
+import {
+  getConferenceExhibitors, getConferencePorts, getConferenceSessions, getConferenceSpeakers,
+} from '../backend/src/services/conference-2027';
 
 import Constants from "expo-constants";
 import { Platform } from "react-native";
@@ -11,15 +14,10 @@ export const AIRTABLE_CACHE_BASE_URL = "https://airtablecache.portofthefuturecon
 
 // Correct table IDs provided by user
 export const AIRTABLE_TABLES: Record<string, string> = {
-  speakers:      "tblNp1JZk4ARZZZlT",
-  exhibitors:    "tblzex4bjwEZh1021",
-  agenda:        "tblhUTXC3XHVGssO4",
-  sessions:      "tblhUTXC3XHVGssO4",
   attendees:     "tblqe1kPM95Cp4Srn", // FIX: Updated to match auth.tsx
   sponsors:      "tblgWrwRvpdcVG8sB",
   activities:    "tblLpuL7Xff2rpdbB",
   announcements: "tbl1eqc3UiYaO1pSq",
-  ports:         "tblrXosiVXKhJHYLu",
   presentations: "tblm5YCpC7ZwRSYWy",
 };
 
@@ -60,6 +58,25 @@ export const getBearerToken = async (): Promise<string | null> => {
 export const fetchFromAirtableCache = async <T = any>(
   tableName: string
 ): Promise<T[]> => {
+  switch (tableName) {
+    case 'speakers': return await getConferenceSpeakers() as unknown as T[];
+    case 'exhibitors': {
+      const exhibitors = await getConferenceExhibitors();
+      return exhibitors.map((company) => ({
+        id: company.id,
+        Name: company.name,
+        Logo: company.logo,
+        Description: company.description,
+        'Company URL': company.companyUrl,
+        LinkedIn: company.linkedIn,
+        Facebook: company.facebook,
+        X: company.x,
+      })) as unknown as T[];
+    }
+    case 'agenda':
+    case 'sessions': return await getConferenceSessions() as unknown as T[];
+    case 'ports': return await getConferencePorts() as unknown as T[];
+  }
   const tableId = AIRTABLE_TABLES[tableName];
   if (!tableId) {
     throw new Error(`Unknown Airtable table: ${tableName}`);
@@ -106,6 +123,7 @@ export const fetchFromAirtableCache = async <T = any>(
  * Falls back to the backend for anything not in the map (e.g. /api/profile).
  */
 export const apiGet = async <T = any>(endpoint: string): Promise<T> => {
+  if (endpoint === '/api/exhibitors') return await getConferenceExhibitors() as unknown as T;
   const tableKey = ENDPOINT_TO_TABLE[endpoint];
   if (tableKey) {
     console.log(`[API] Intercepting ${endpoint} -> fetching from Airtable table: ${tableKey}`);

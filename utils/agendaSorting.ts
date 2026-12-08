@@ -50,28 +50,8 @@ export function parseTime(timeStr: string): number {
  * Parse date string to comparable number (YYYYMMDD format)
  */
 export function parseDate(dateStr: string): number {
-  try {
-    if (!dateStr || dateStr.trim() === '') return 0;
-    
-    const cleanDate = dateStr.toLowerCase();
-    
-    // Extract day number (23, 24, or 25)
-    let day = 24; // default
-    if (cleanDate.includes('23')) {
-      day = 23;
-    } else if (cleanDate.includes('24')) {
-      day = 24;
-    } else if (cleanDate.includes('25')) {
-      day = 25;
-    }
-    
-    // Return as YYYYMMDD format for easy comparison
-    // Assuming March 2026
-    return 20260300 + day;
-  } catch (err) {
-    console.error('[agendaSorting] Error parsing date:', dateStr, err);
-    return 0;
-  }
+  const isoDate = dateStr?.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
+  return isoDate ? Number(isoDate.slice(1).join('')) : 0;
 }
 
 /**

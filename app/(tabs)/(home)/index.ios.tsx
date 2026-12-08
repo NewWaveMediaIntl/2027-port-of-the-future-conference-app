@@ -1,3 +1,4 @@
+import { conference } from '@/utils/conference';
 
 import { useTheme } from "@react-navigation/native";
 import { Stack, useRouter } from "expo-router";
@@ -271,8 +272,8 @@ export default function HomeScreen() {
 
   const userName = user?.name || 'Guest';
   const welcomeText = `Welcome, ${userName}!`;
-  const dateText = 'March 24-25, 2026';
-  const locationText = 'Houston, Texas';
+  const dateText = conference.dates;
+  const locationText = conference.city;
 
   console.log('HomeScreen iOS - Rendering with user:', userName, 'announcements:', announcements.length);
 
@@ -559,10 +560,7 @@ export default function HomeScreen() {
                 CONFERENCE WiFi
               </Text>
               <Text style={[styles.wifiNetwork, { color: appColors.text }]}>
-                UH GUEST
-              </Text>
-              <Text style={[styles.wifiTitle, { color: appColors.textSecondary, marginTop: spacing.xs }]}>
-                Through the University of Houston Network
+                {conference.wifi}
               </Text>
             </View>
           </View>
