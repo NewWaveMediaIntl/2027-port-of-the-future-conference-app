@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "Port of the Future Conference",
+    "slug": "port-of-the-future-conference",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.p7c5fb37f61a743e49f21fd473f02937d.app",
+      "buildNumber": "8",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/POF-ICON.png",
+        "backgroundColor": "#000000"
+      },
+      "edgeToEdgeEnabled": true,
+      "package": "com.potfconference.app"
+    },
+    "web": {
+      "favicon": "./assets/images/914b4040-3525-4b66-9cb8-88293e02f44c.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-router",
+      "expo-web-browser"
+    ],
+    "scheme": "portofthefutureconference",
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "backendUrl": "https://uufwc6w3behkdb57y7ptup24r75vc4rq.app.specular.dev",
+      "ascAppId": "6760090967"
+    }
+  }
+}
