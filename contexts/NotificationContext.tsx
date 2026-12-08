@@ -1,9 +1,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useAuth } from './AuthContext';
-
-const AIRTABLE_BASE_URL = 'https://api.airtable.com/v0/appkKjciinTlnsbkd/tbltP0MT3ed7Kp6fr';
-const AIRTABLE_TOKEN = 'patWZPuCxzbpHpLU0.3d9e89a41457f6718bec97347b90fbbf08f6653c9aa7f7167a41708b7761d894';
+import { authenticatedGet } from '@/utils/api';
 
 interface NotificationContextType {
   unreadMessageCount: number;
@@ -29,36 +27,14 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const refreshUnreadCount = useCallback(async () => {
-    if (!user?.email) {
+    if (!user?.id) {
       setUnreadMessageCount(0);
       setPreviousCount(0);
       return;
     }
 
     try {
-      console.log('[NotificationContext] Fetching unread message count from Airtable...');
-      
-      // Build filter formula: {To}='user@email.com' AND {Read}=FALSE()
-      const filterFormula = `AND({To}='${user.email}', {Read}=FALSE())`;
-      const encodedFormula = encodeURIComponent(filterFormula);
-      const url = `${AIRTABLE_BASE_URL}?filterByFormula=${encodedFormula}`;
-      
-      const response = await fetch(url, {
-        headers: {
-          'Authorization': `Bearer ${AIRTABLE_TOKEN}`,
-        },
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[NotificationContext] Airtable fetch error:', response.status, errorText);
-        throw new Error(`Failed to fetch unread count: ${response.status}`);
-      }
-
-      const data = await response.json();
-      const count = data.records?.length || 0;
-      
-      console.log('[NotificationContext] Unread count:', count);
+      const { count } = await authenticatedGet<{ count: number }>('/api/messages/unread-count');
       
       // Show toast if count increased (new message received)
       if (count > previousCount && previousCount > 0) {
@@ -73,7 +49,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       console.error('[NotificationContext] Error fetching unread count:', error);
       setUnreadMessageCount(0);
     }
-  }, [user?.email, previousCount, showToast]);
+  }, [user?.id, previousCount, showToast]);
 
   // Poll for unread messages every 30 seconds when user is logged in
   useEffect(() => {

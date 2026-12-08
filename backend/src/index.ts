@@ -20,6 +20,7 @@ import { registerSpeakerPresentationsRoutes } from './routes/speaker-presentatio
 import { registerCacheRoutes } from './routes/cache.js';
 import { registerActivitiesRoutes } from './routes/activities.js';
 import { registerFloorPlanRoutes } from './routes/floor-plan.js';
+import { registerConferenceSignInRoutes } from './routes/conference-sign-in.js';
 import { airtableCache } from './services/airtable-cache.js';
 
 const schema = { ...appSchema, ...authSchema };
@@ -29,9 +30,6 @@ export const app = await createApplication(schema);
 
 // Export App type for use in route files
 export type App = typeof app;
-
-// Enable authentication with email/password support
-app.withAuth();
 
 // Enable storage for file uploads
 app.withStorage();
@@ -44,6 +42,7 @@ await airtableCache.initialize();
 // IMPORTANT: Always use registration functions to avoid circular dependency issues
 registerHomeRoutes(app);
 registerProfileRoutes(app);
+registerConferenceSignInRoutes(app);
 registerRegistrationRoutes(app);
 registerSessionsRoutes(app);
 registerSpeakersRoutes(app);

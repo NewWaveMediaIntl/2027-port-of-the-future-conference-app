@@ -26,6 +26,7 @@ interface Speaker {
   'Last Name'?: string;
   Name?: string;
   Title?: string;
+  Organization?: string;
   Photo?: string;
   Topic?: string;
   Synopsis?: string;
@@ -239,7 +240,7 @@ export default function SpeakersScreen() {
       (speaker['First Name'] || '').toLowerCase().includes(query) ||
       (speaker['Last Name'] || '').toLowerCase().includes(query) ||
       (speaker.Name || '').toLowerCase().includes(query) ||
-      (speaker.Title || '').toLowerCase().includes(query) ||
+      ([speaker.Title, speaker.Organization].filter(Boolean).join(', ')).toLowerCase().includes(query) ||
       (speaker.Topic || '').toLowerCase().includes(query) ||
       (speaker.Bio || '').toLowerCase().includes(query)
     );
@@ -326,7 +327,7 @@ export default function SpeakersScreen() {
             <View style={styles.speakerGrid}>
               {filteredSpeakers.map((speaker, index) => {
                 const cardDisplayName = getDisplayName(speaker);
-                const cardTitle = speaker.Title || '';
+                const cardTitle = [speaker.Title, speaker.Organization].filter(Boolean).join(', ');
                 const photoUrl = speaker.Photo || '';
                 
                 return (

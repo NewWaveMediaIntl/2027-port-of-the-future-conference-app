@@ -1,11 +1,21 @@
+import { requireConferenceAuth } from '../services/conference-auth.js';
 import type { App } from '../index.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
-import { eq, or, and } from 'drizzle-orm';
+import { eq, or, and, count } from 'drizzle-orm';
 import * as schema from '../db/schema.js';
 import * as authSchema from '../db/auth-schema.js';
 
+const displayName = (name?: string | null) => name && !name.includes('@') ? name : 'Conference attendee';
+
 export function registerMessagesRoutes(app: App) {
-  const requireAuth = app.requireAuth();
+  const requireAuth = requireConferenceAuth(app);
+  app.fastify.get('/api/messages/unread-count', async (request, reply) => {
+    const identity = await requireAuth(request, reply);
+    if (!identity) return;
+    const [result] = await app.db.select({ unread: count() }).from(schema.messages)
+      .where(and(eq(schema.messages.recipientId, identity.user.id), eq(schema.messages.read, false)));
+    return { count: result?.unread ?? 0 };
+  });
 
   /**
    * GET /api/messages - Get user's message threads
@@ -60,19 +70,19 @@ export function registerMessagesRoutes(app: App) {
             let recipientName = '';
 
             if (message.senderId === session.user.id) {
-              senderName = session.user.name || '';
+              senderName = displayName(session.user.name);
               const recipients = await app.db
                 .select()
                 .from(authSchema.user)
                 .where(eq(authSchema.user.id, message.recipientId));
-              recipientName = recipients[0]?.name || '';
+              recipientName = displayName(recipients[0]?.name);
             } else {
               const senders = await app.db
                 .select()
                 .from(authSchema.user)
                 .where(eq(authSchema.user.id, message.senderId));
-              senderName = senders[0]?.name || '';
-              recipientName = session.user.name || '';
+              senderName = displayName(senders[0]?.name);
+              recipientName = displayName(session.user.name);
             }
 
             return {
@@ -188,8 +198,8 @@ export function registerMessagesRoutes(app: App) {
         body: {
           type: 'object',
           properties: {
-            recipientId: { type: 'string' },
-            content: { type: 'string' },
+            recipientId: { type: 'string', minLength: 1, maxLength: 128 },
+            content: { type: 'string', minLength: 1, maxLength: 4000 },
           },
           required: ['recipientId', 'content'],
         },
@@ -212,10 +222,19 @@ export function registerMessagesRoutes(app: App) {
       const session = await requireAuth(request, reply);
       if (!session) return;
 
-      const { recipientId, content } = request.body as {
+      const { recipientId, content: rawContent } = request.body as {
         recipientId: string;
         content: string;
       };
+
+      const content = rawContent.trim();
+      if (!content || content.length > 4000 || recipientId === session.user.id) {
+        return reply.code(400).send({ error: 'Enter a valid message and recipient.' });
+      }
+      const [recipient] = await app.db.select({ id: authSchema.user.id }).from(authSchema.user)
+        .where(and(eq(authSchema.user.id, recipientId), eq(authSchema.user.emailVerified, true),
+          eq(authSchema.user.optInNetworking, true)));
+      if (!recipient) return reply.code(404).send({ error: 'This attendee is unavailable for messaging.' });
 
       app.logger.info(
         { senderId: session.user.id, recipientId },
@@ -291,7 +310,7 @@ export function registerMessagesRoutes(app: App) {
         const [updated] = await app.db
           .update(schema.messages)
           .set({ read: true })
-          .where(eq(schema.messages.id, id))
+          .where(and(eq(schema.messages.id, id), eq(schema.messages.recipientId, session.user.id)))
           .returning();
 
         if (!updated) {

@@ -1,15 +1,12 @@
+import { requireConferenceAuth } from '../services/conference-auth.js';
 import type { App } from '../index.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { eq, and } from 'drizzle-orm';
 import * as schema from '../db/schema.js';
-import {
-  fetchAirtableRecord,
-  TABLES,
-  type SessionFields,
-} from '../utils/airtable.js';
+import { getConferenceSessions } from '../services/conference-2027.js';
 
 export function registerScheduleRoutes(app: App) {
-  const requireAuth = app.requireAuth();
+  const requireAuth = requireConferenceAuth(app);
 
   /**
    * GET /api/schedule - Get user's bookmarked sessions
@@ -53,36 +50,19 @@ export function registerScheduleRoutes(app: App) {
           .from(schema.userSchedules)
           .where(eq(schema.userSchedules.userId, session.user.id));
 
-        // Fetch session details from Airtable
-        const scheduledSessions = await Promise.all(
-          schedules.map(async (schedule) => {
-            try {
-              const record = await fetchAirtableRecord<SessionFields>(
-                TABLES.SESSIONS,
-                schedule.sessionId
-              );
-              return {
-                id: schedule.id,
-                sessionId: schedule.sessionId,
-                title: record.fields.Title || '',
-                speaker: record.fields['Speaker(s)'] || '',
-                room: record.fields.Room || '',
-                type: record.fields['Type/Track'] || '',
-                date: record.fields.Date || '',
-                time: record.fields['Start Time'] || '',
-                createdAt: schedule.createdAt.toISOString(),
-              };
-            } catch {
-              app.logger.warn(
-                { sessionId: schedule.sessionId },
-                'Failed to fetch session details'
-              );
-              return null;
-            }
-          })
-        );
-
-        const result = scheduledSessions.filter((s) => s !== null);
+        if (schedules.length === 0) return [];
+        const sessions = await getConferenceSessions();
+        const byId = new Map(sessions.map((item) => [item.id, item]));
+        const result = schedules.flatMap((schedule) => {
+          const item = byId.get(schedule.sessionId);
+          if (!item) return [];
+          return [{
+            ...item,
+            id: schedule.id,
+            sessionId: item.id,
+            createdAt: schedule.createdAt.toISOString(),
+          }];
+        });
         app.logger.info({ userId: session.user.id, count: result.length }, 'Schedule fetched');
         return result;
       } catch (error) {

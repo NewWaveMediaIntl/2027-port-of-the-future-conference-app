@@ -1,3 +1,4 @@
+import { conference } from '@/utils/conference';
 import { useTheme } from "@react-navigation/native";
 import { Stack, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -258,8 +259,8 @@ export default function HomeScreen() {
                 style={styles.logo}
               />
               <View style={styles.dateLocationContainer}>
-                <Text style={styles.dateText}>March 24-25, 2026</Text>
-                <Text style={styles.locationText}>Houston, Texas</Text>
+                <Text style={styles.dateText}>{conference.dates}</Text>
+                <Text style={styles.locationText}>{conference.city}</Text>
               </View>
             </View>
           </ImageBackground>
@@ -438,10 +439,7 @@ export default function HomeScreen() {
                 CONFERENCE WiFi
               </Text>
               <Text style={[styles.wifiNetwork, { color: appColors.text }]}>
-                UH GUEST
-              </Text>
-              <Text style={[styles.wifiTitle, { color: appColors.textSecondary, marginTop: spacing.xs }]}>
-                Through the University of Houston Network
+                {conference.wifi}
               </Text>
             </View>
           </View>

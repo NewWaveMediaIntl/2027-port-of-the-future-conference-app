@@ -60,37 +60,6 @@ const styles = StyleSheet.create({
     ...typography.body,
     fontWeight: '600',
   },
-  testButtonContainer: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
-  testButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: borderRadius.md,
-    gap: spacing.sm,
-    borderWidth: 1,
-  },
-  testButtonText: {
-    ...typography.body,
-    fontWeight: '600',
-  },
-  testResultContainer: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-  testResultBox: {
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    borderWidth: 1,
-  },
-  testResultText: {
-    ...typography.bodySmall,
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-  },
   searchContainer: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
@@ -316,8 +285,6 @@ export default function SpeakerPresentationsScreen() {
   const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [testResult, setTestResult] = useState<string | null>(null);
-  const [testing, setTesting] = useState(false);
 
   console.log('SpeakerPresentationsScreen - Rendered');
 
@@ -420,44 +387,6 @@ export default function SpeakerPresentationsScreen() {
     }
   };
 
-  const testAirtableConnection = async () => {
-    try {
-      setTesting(true);
-      setTestResult('Testing Airtable connection...');
-      console.log('SpeakerPresentationsScreen - Testing Airtable connection');
-
-      const testBody = {
-        records: [{
-          fields: {
-            "Presentation Title": "Test",
-            "Description": "Test upload"
-          }
-        }]
-      };
-
-      const response = await fetch('https://api.airtable.com/v0/appkKjciinTlnsbkd/tblm5YCpC7ZwRSYWy', {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer patWZPuCxzbpHpLU0.3d9e89a41457f6718bec97347b90fbbf08f6653c9aa7f7167a41708b7761d894',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(testBody),
-      });
-
-      const responseText = await response.text();
-      const resultText = `Status: ${response.status}\n\nBody:\n${responseText}`;
-      
-      console.log('SpeakerPresentationsScreen - Airtable test result:', resultText);
-      setTestResult(resultText);
-    } catch (err: any) {
-      const errorText = `Test failed: ${err.message}`;
-      console.error('SpeakerPresentationsScreen - Airtable test error:', errorText);
-      setTestResult(errorText);
-    } finally {
-      setTesting(false);
-    }
-  };
-
   const uploadPresentation = async () => {
     if (!uploadTitle.trim() || !uploadSpeakerName.trim() || !selectedFile) {
       setUploadError('Please fill in all required fields and select a file.');
@@ -469,68 +398,29 @@ export default function SpeakerPresentationsScreen() {
       setUploadError(null);
       console.log('SpeakerPresentationsScreen - Starting upload process');
 
-      // Step 1: Upload file to Cloudinary
-      console.log('SpeakerPresentationsScreen - Step 1: Uploading to Cloudinary');
-      const cloudinaryFormData = new FormData();
-      
-      const fileToUpload: any = {
-        uri: selectedFile.uri,
-        type: selectedFile.mimeType || 'application/pdf',
-        name: selectedFile.name,
-      };
-      
-      cloudinaryFormData.append('file', fileToUpload);
-      cloudinaryFormData.append('upload_preset', 'pof-presentations');
-
-      const cloudinaryResponse = await fetch('https://api.cloudinary.com/v1_1/dfekrrnba/auto/upload', {
-        method: 'POST',
-        body: cloudinaryFormData,
-      });
-
-      if (!cloudinaryResponse.ok) {
-        const cloudinaryErrorText = await cloudinaryResponse.text();
-        console.error('SpeakerPresentationsScreen - Cloudinary upload failed:', cloudinaryResponse.status, cloudinaryErrorText);
-        const errorMessage = `Cloudinary failed: ${cloudinaryErrorText}`;
-        setUploadError(errorMessage);
-        return;
+      const token = await getBearerToken();
+      if (!token) throw new Error('Please sign in again.');
+      const data = new FormData();
+      data.append('title', uploadTitle.trim());
+      data.append('speakerName', uploadSpeakerName.trim());
+      data.append('description', uploadDescription.trim());
+      if (Platform.OS === 'web') {
+        const file = selectedFile.file ?? await (await fetch(selectedFile.uri)).blob();
+        data.append('file', file, selectedFile.name);
+      } else {
+        data.append('file', {
+          uri: selectedFile.uri,
+          type: selectedFile.mimeType || 'application/octet-stream',
+          name: selectedFile.name,
+        } as unknown as Blob);
       }
-
-      const cloudinaryData = await cloudinaryResponse.json();
-      const secureUrl = cloudinaryData.secure_url;
-      console.log('SpeakerPresentationsScreen - Cloudinary upload successful:', secureUrl);
-
-      // Step 2: POST to Airtable with Cloudinary URL
-      console.log('SpeakerPresentationsScreen - Step 2: Posting to Airtable');
-      const airtableBody = {
-        records: [{
-          fields: {
-            "Email": user?.email || 'unknown@example.com',
-            "Presentation Title": uploadTitle,
-            "Description": uploadDescription,
-            "File": [{ url: secureUrl }]
-          }
-        }]
-      };
-
-      const airtableResponse = await fetch('https://api.airtable.com/v0/appkKjciinTlnsbkd/tblm5YCpC7ZwRSYWy', {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer patWZPuCxzbpHpLU0.3d9e89a41457f6718bec97347b90fbbf08f6653c9aa7f7167a41708b7761d894',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(airtableBody),
+      const response = await fetch(`${BACKEND_URL}/api/speaker-presentations/upload`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: data,
       });
-
-      if (!airtableResponse.ok) {
-        const airtableErrorText = await airtableResponse.text();
-        console.error('SpeakerPresentationsScreen - Airtable POST failed:', airtableResponse.status, airtableErrorText);
-        const errorMessage = `Airtable failed: ${airtableErrorText}`;
-        setUploadError(errorMessage);
-        return;
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error || 'Failed to upload the presentation.');
       }
-
-      const airtableData = await airtableResponse.json();
-      console.log('SpeakerPresentationsScreen - Airtable POST successful:', airtableData);
 
       // Success - refresh presentations list and close modal
       await loadPresentations();
@@ -582,49 +472,6 @@ export default function SpeakerPresentationsScreen() {
                 Upload Presentation
               </Text>
             </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Test Airtable Button */}
-        <View style={styles.testButtonContainer}>
-          <TouchableOpacity
-            style={[styles.testButton, { 
-              backgroundColor: appColors.background,
-              borderColor: appColors.primary 
-            }]}
-            onPress={testAirtableConnection}
-            disabled={testing}
-            activeOpacity={0.7}
-          >
-            {testing ? (
-              <ActivityIndicator size="small" color={appColors.primary} />
-            ) : (
-              <React.Fragment>
-                <IconSymbol
-                  ios_icon_name="checkmark.circle"
-                  android_material_icon_name="check-circle"
-                  size={20}
-                  color={appColors.primary}
-                />
-                <Text style={[styles.testButtonText, { color: appColors.primary }]}>
-                  Test Airtable
-                </Text>
-              </React.Fragment>
-            )}
-          </TouchableOpacity>
-        </View>
-
-        {/* Test Result Display */}
-        {testResult && (
-          <View style={styles.testResultContainer}>
-            <View style={[styles.testResultBox, { 
-              backgroundColor: appColors.card,
-              borderColor: appColors.border 
-            }]}>
-              <Text style={[styles.testResultText, { color: appColors.text }]}>
-                {testResult}
-              </Text>
-            </View>
           </View>
         )}
 

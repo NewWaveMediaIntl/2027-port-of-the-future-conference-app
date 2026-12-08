@@ -558,7 +558,7 @@ export default function AdminScreen() {
                   borderColor: appColors.border,
                   color: appColors.text 
                 }]}
-                placeholder="e.g., March 24, 2026"
+                placeholder="e.g., April 13, 2027"
                 placeholderTextColor={appColors.textSecondary}
                 value={announcementDate}
                 onChangeText={setAnnouncementDate}

@@ -1,3 +1,4 @@
+import { conferenceDays, conferenceDayLabel } from '@/utils/conference';
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { 
@@ -82,12 +83,6 @@ const TRACK_COLORS: Record<string, string> = {
   'pre-conference': '#A8DADC',
   'break': '#ADB5BD',
   'special event': '#F72585',
-};
-
-const TRACK_FILTERS: { [key: string]: string[] } = {
-  '23': ['Pre-Conference', 'Special Event', 'Track 9 - Advances in Dredging Technology and Methods'],
-  '24': ['Break', 'Keynote & Plenary', 'Special Event', 'Track 1 - Ensuring America\'s Maritime Security', 'Track 2 - Developing Ports', 'Track 3 - Intermodal Connectivity'],
-  '25': ['Break', 'Special Event', 'Track 4 - Enhancing Ports\' Operational Efficiencies', 'Track 5 - Port Infrastructure 4.0', 'Track 6 - Decarbonization and Alternative Fuels', 'Track 7 - Port Energy and Sustainability', 'Track 8 - Port Security, Cybersecurity, & Emergency Management'],
 };
 
 const styles = StyleSheet.create({
@@ -242,7 +237,7 @@ export default function AgendaScreen() {
   const colorScheme = useColorScheme();
   const appColors = colorScheme === 'dark' ? colors.dark : colors.light;
   const router = useRouter();
-  const [selectedDay, setSelectedDay] = useState<'23' | '24' | '25'>('24');
+  const [selectedDay, setSelectedDay] = useState<(typeof conferenceDays)[number]>(conferenceDays[1]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -296,28 +291,10 @@ export default function AgendaScreen() {
     return hours * 60 + minutes;
   };
 
-  const parseEndTime = (timeStr: string): number => {
-    if (!timeStr || timeStr.trim() === '') return 0;
-    const rangeParts = timeStr.split('-');
-    if (rangeParts.length === 2) return parseTime(rangeParts[1].trim());
-    return parseTime(timeStr) + 60;
-  };
-
-  const checkTimeConflicts = (newSession: Session, bookmarkedSessionIds: Set<string>): Session[] => {
-    const conflicts: Session[] = [];
-    const bookmarkedSessionsList = sessions.filter(s => bookmarkedSessionIds.has(s.id));
-    const newStartMinutes = parseTime(newSession.time);
-    const newEndMinutes = parseEndTime(newSession.time);
-    for (const bookmarked of bookmarkedSessionsList) {
-      if (bookmarked.id === newSession.id) continue;
-      if (bookmarked.date !== newSession.date) continue;
-      const bookmarkedStartMinutes = parseTime(bookmarked.time);
-      const bookmarkedEndMinutes = parseEndTime(bookmarked.time);
-      const hasOverlap = newStartMinutes < bookmarkedEndMinutes && bookmarkedStartMinutes < newEndMinutes;
-      if (hasOverlap) conflicts.push(bookmarked);
-    }
-    return conflicts;
-  };
+  // The published feed supplies start times. Warn about identical starts without guessing durations.
+  const checkTimeConflicts = (session: Session, bookmarkedIds: Set<string>) =>
+    sessions.filter((other) => other.id !== session.id && bookmarkedIds.has(other.id)
+      && other.date === session.date && parseTime(other.time) === parseTime(session.time));
 
   const toggleBookmark = async (sessionId: string) => {
     const isBookmarked = bookmarkedSessions.has(sessionId);
@@ -366,15 +343,13 @@ export default function AgendaScreen() {
     setConflictingSessions([]);
   };
 
-  const availableFilters = useMemo(() => TRACK_FILTERS[selectedDay] || [], [selectedDay]);
+  const availableFilters = useMemo(() => [...new Set(
+    sessions.filter((session) => session.date === selectedDay && session.type).map((session) => session.type),
+  )].sort(), [sessions, selectedDay]);
 
   const sortedFilteredSessions = useMemo(() => {
     const filtered = sessions.filter(session => {
-      let sessionDate: '23' | '24' | '25' = '24';
-      if (session.date.includes('23')) sessionDate = '23';
-      else if (session.date.includes('24')) sessionDate = '24';
-      else if (session.date.includes('25')) sessionDate = '25';
-      if (sessionDate !== selectedDay) return false;
+      if (session.date !== selectedDay) return false;
       if (selectedFilter && session.type !== selectedFilter) return false;
       if (searchQuery.trim() === '') return true;
       const query = searchQuery.toLowerCase();
@@ -424,7 +399,7 @@ export default function AgendaScreen() {
 
         {/* Day Tabs */}
         <View style={styles.tabContainer}>
-          {(['23', '24', '25'] as const).map(day => (
+          {conferenceDays.map(day => (
             <TouchableOpacity
               key={day}
               style={[styles.tab, { backgroundColor: selectedDay === day ? appColors.primary : appColors.card }]}
@@ -432,7 +407,7 @@ export default function AgendaScreen() {
               activeOpacity={0.7}
             >
               <Text style={[styles.tabText, { color: selectedDay === day ? '#FFFFFF' : appColors.text }]}>
-                March {day}
+                {conferenceDayLabel(day)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -475,7 +450,7 @@ export default function AgendaScreen() {
                 {searchQuery || selectedFilter ? 'No sessions found' : 'No sessions scheduled'}
               </Text>
               <Text style={[styles.emptySubtext, { color: appColors.textSecondary }]}>
-                {searchQuery || selectedFilter ? 'Try a different search or filter' : `No sessions found for March ${selectedDay}`}
+                {searchQuery || selectedFilter ? 'Try a different search or filter' : `No sessions found for ${conferenceDayLabel(selectedDay)}`}
               </Text>
             </View>
           ) : (

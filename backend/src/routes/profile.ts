@@ -1,10 +1,11 @@
+import { requireConferenceAuth } from '../services/conference-auth.js';
 import type { App } from '../index.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { eq } from 'drizzle-orm';
-import * as schema from '../db/schema.js';
+import { user } from '../db/auth-schema.js';
 
 export function registerProfileRoutes(app: App) {
-  const requireAuth = app.requireAuth();
+  const requireAuth = requireConferenceAuth(app);
 
   /**
    * GET /api/profile - Get current user profile
@@ -30,6 +31,7 @@ export function registerProfileRoutes(app: App) {
               bio: { type: ['string', 'null'] },
               emailVerified: { type: ['boolean', 'null'] },
               role: { type: 'string' },
+              optInNetworking: { type: 'boolean' },
             },
           },
         },
@@ -103,40 +105,14 @@ export function registerProfileRoutes(app: App) {
         };
 
       app.logger.info(
-        { userId: session.user.id, body: request.body },
+        { userId: session.user.id },
         'Updating user profile'
       );
 
       try {
-        const updateData: any = {};
-        if (name !== undefined) updateData.name = name;
-        if (company !== undefined) updateData.company = company;
-        if (title !== undefined) updateData.title = title;
-        if (phone !== undefined) updateData.phone = phone;
-        if (image !== undefined) updateData.image = image;
-        if (bio !== undefined) updateData.bio = bio;
-        if (linkedin !== undefined) updateData.linkedin = linkedin;
-        if (optInNetworking !== undefined) updateData.optInNetworking = optInNetworking;
-
-        // Use Better Auth's client to update user
-        const response = await fetch('http://localhost/api/auth/update-user', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Cookie: request.headers.cookie || '',
-          },
-          body: JSON.stringify(updateData),
-        });
-
-        if (!response.ok) {
-          app.logger.error(
-            { userId: session.user.id, status: response.status },
-            'Failed to update user profile'
-          );
-          throw new Error('Failed to update profile');
-        }
-
-        const updatedUser = await response.json();
+        const updateData = { name, company, title, phone, image, bio, linkedin, optInNetworking };
+        const [updatedUser] = await app.db.update(user).set(updateData)
+          .where(eq(user.id, session.user.id)).returning();
         app.logger.info({ userId: session.user.id }, 'User profile updated');
         return updatedUser;
       } catch (error) {

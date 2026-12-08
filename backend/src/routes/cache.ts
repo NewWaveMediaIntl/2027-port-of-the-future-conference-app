@@ -26,7 +26,6 @@ export function registerCacheRoutes(app: App) {
                   ports: { type: 'integer' },
                   exhibitors: { type: 'integer' },
                   sponsors: { type: 'integer' },
-                  attendees: { type: 'integer' },
                   announcements: { type: 'integer' },
                 },
               },
